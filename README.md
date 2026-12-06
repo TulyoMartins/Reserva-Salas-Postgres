@@ -1,6 +1,6 @@
 # Sistema de Reserva de Salas e Laboratórios (PostgreSQL)
 
-Aplicação CLI em Python desenvolvida para a disciplina de Banco de Dados II. Toda a integridade declarativa e as regras de negócio estão encapsuladas diretamente no PostgreSQL através de PL/pgSQL, Triggers e Constraints avançadas.
+Aplicação CLI em Python desenvolvida para a disciplina de Banco de Dados I. Toda a integridade declarativa e as regras de negócio estão encapsuladas diretamente no PostgreSQL através de PL/pgSQL, Triggers e Constraints avançadas.
 
 ##  Tecnologias
 
