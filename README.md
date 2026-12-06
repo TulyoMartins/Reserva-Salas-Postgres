@@ -37,3 +37,16 @@ Aplicação CLI em Python desenvolvida para a disciplina de Banco de Dados I. To
    psql -U postgres -f database/05_analytics.sql
 
    psql -U postgres -f database/06_security.sql
+
+   psql -U postgres -f database/07_indexes_explain.sql
+
+   ```
+
+2. **Instalar dependências e executar a aplicação**:
+
+   ```bash
+   pip install -r app/requirements.txt
+   python app/main.py
+   ```
+
+> Se a porta ou o banco do seu PostgreSQL forem diferentes, ajuste `DB_URI` em `app/main.py`.

@@ -48,7 +48,7 @@ CREATE TRIGGER trg_validar_limite_reservas
 BEFORE INSERT ON reserva
 FOR EACH ROW EXECUTE FUNCTION fn_trg_validar_limite_reservas();
 
--- Procedure: Criar Reserva (Com Transação Explícita e Validações)
+-- Procedure: Criar Reserva (atômica; commit/rollback feito pela aplicação)
 CREATE OR REPLACE PROCEDURE pr_criar_reserva(
     p_sala_id INT,
     p_usuario_id INT,
@@ -56,7 +56,13 @@ CREATE OR REPLACE PROCEDURE pr_criar_reserva(
     p_fim TIMESTAMPTZ
 )
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
 AS $$
+-- Executa com as permissoes do dono (postgres), pois app_reservas nao acessa as tabelas.
+-- O controle de transacao (COMMIT/ROLLBACK) fica com a aplicacao: COMMIT nao e
+-- permitido em procedures SECURITY DEFINER, dentro de blocos EXCEPTION, nem quando
+-- o CALL roda dentro de uma transacao ja aberta (comportamento padrao do psycopg).
 BEGIN
     IF p_inicio >= p_fim THEN
         RAISE EXCEPTION 'A data/hora final deve ser maior que a data/hora inicial.';
@@ -68,12 +74,6 @@ BEGIN
 
     INSERT INTO reserva (sala_id, usuario_id, periodo, status)
     VALUES (p_sala_id, p_usuario_id, tstzrange(p_inicio, p_fim, '[)'), 'ATIVA');
-    
-    COMMIT;
-EXCEPTION
-    WHEN OTHERS THEN
-        ROLLBACK;
-        RAISE;
 END;
 $$;
 
@@ -83,6 +83,8 @@ CREATE OR REPLACE PROCEDURE pr_cancelar_reserva(
     p_usuario_id INT
 )
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
     v_status enum_status_reserva;
@@ -104,6 +106,5 @@ BEGIN
     END IF;
 
     UPDATE reserva SET status = 'CANCELADA' WHERE id = p_reserva_id;
-    COMMIT;
 END;
 $$;

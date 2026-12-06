@@ -6,6 +6,7 @@ SELECT
 FROM usuario u
 JOIN reserva r ON u.id = r.usuario_id
 GROUP BY u.id, u.nome
+ORDER BY total_reservas DESC, u.nome
 LIMIT 10;
 
 -- 2. CTE: Salas com ocupação acima da média geral
@@ -40,5 +41,5 @@ SELECT u.nome,
        (SELECT lower(r.periodo) 
         FROM reserva r 
         WHERE r.usuario_id = u.id 
-        ORDER BY r.criado_em DESC LIMIT 1) AS ultima_reserva
+        ORDER BY r.criado_em DESC, r.id DESC LIMIT 1) AS ultima_reserva
 FROM usuario u;

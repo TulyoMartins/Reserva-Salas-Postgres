@@ -39,3 +39,14 @@ LEFT JOIN reserva r ON s.id = r.sala_id AND r.status = 'ATIVA'
 GROUP BY s.id, s.nome, TO_CHAR(lower(r.periodo), 'YYYY-MM');
 
 CREATE UNIQUE INDEX idx_mv_ocupacao ON mv_ocupacao_mensal (sala_id, mes_ano);
+
+-- Procedure para atualizar a view materializada (chamada pela aplicacao antes do relatorio)
+CREATE OR REPLACE PROCEDURE pr_atualizar_ocupacao()
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    REFRESH MATERIALIZED VIEW mv_ocupacao_mensal;
+END;
+$$;
