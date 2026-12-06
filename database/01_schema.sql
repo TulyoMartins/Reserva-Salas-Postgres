@@ -59,7 +59,7 @@ CREATE TABLE log_reserva (
     id SERIAL PRIMARY KEY,
     reserva_id INT,
     operacao VARCHAR(10) NOT NULL,
-    usuario_bd VARCHAR(50) NOT NULL DEFAULT CURRENT_USER,
+    usuario_bd VARCHAR(50) NOT NULL DEFAULT SESSION_USER, -- SESSION_USER: registra o usuario real mesmo em procedures SECURITY DEFINER
     data_operacao TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     dados_antigos JSONB,
     dados_novos JSONB

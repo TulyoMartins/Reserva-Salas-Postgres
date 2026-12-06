@@ -45,10 +45,13 @@ def criar_reserva():
                 conn.commit()
                 print("Sucesso: Reserva criada com sucesso!")
             except errors.ExclusionViolation:
+                conn.rollback()
                 print("ERRO DO BANCO: Conflito de horario! A sala ja esta reservada nesse periodo.")
             except errors.RaiseException as e:
+                conn.rollback()
                 print(f"ERRO DE REGRA DE NEGOCIO (PostgreSQL): {e.diag.message_primary}")
             except Exception as e:
+                conn.rollback()
                 print(f"Erro inesperado: {e}")
 
 def cancelar_reserva():
@@ -63,12 +66,24 @@ def cancelar_reserva():
                 conn.commit()
                 print("Sucesso: Reserva cancelada!")
             except errors.RaiseException as e:
+                conn.rollback()
                 print(f"ERRO DO BANCO: {e.diag.message_primary}")
+            except Exception as e:
+                conn.rollback()
+                print(f"Erro inesperado: {e}")
 
 def relatorio_ocupacao():
-    query = "SELECT sala_nome, mes_ano, total_reservas, horas_reservadas FROM mv_ocupacao_mensal LIMIT 20;"
+    query = """
+        SELECT sala_nome, mes_ano, total_reservas, horas_reservadas
+        FROM mv_ocupacao_mensal
+        ORDER BY mes_ano DESC NULLS LAST, sala_nome
+        LIMIT 20;
+    """
     with get_connection() as conn:
         with conn.cursor() as cur:
+            # Atualiza a view materializada para incluir reservas recentes
+            cur.execute("CALL pr_atualizar_ocupacao();")
+            conn.commit()
             cur.execute(query)
             rows = cur.fetchall()
             print("\n--- RELATORIO DE OCUPACAO MENSAL ---")
@@ -87,12 +102,17 @@ def menu():
         print("5. Sair")
         opcao = input("Escolha uma opcao: ")
 
-        if opcao == '1': listar_agenda_dia()
-        elif opcao == '2': criar_reserva()
-        elif opcao == '3': cancelar_reserva()
-        elif opcao == '4': relatorio_ocupacao()
-        elif opcao == '5': break
-        else: print("Opcao invalida.")
+        try:
+            if opcao == '1': listar_agenda_dia()
+            elif opcao == '2': criar_reserva()
+            elif opcao == '3': cancelar_reserva()
+            elif opcao == '4': relatorio_ocupacao()
+            elif opcao == '5': break
+            else: print("Opcao invalida.")
+        except ValueError:
+            print("Entrada invalida: digite um numero inteiro.")
+        except psycopg.Error as e:
+            print(f"Erro do banco de dados: {e}")
 
 if __name__ == "__main__":
     menu()
