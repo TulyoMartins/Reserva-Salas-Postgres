@@ -12,11 +12,15 @@ Aplicação CLI em Python desenvolvida para a disciplina de Banco de Dados I. To
 
 ##  Destaques do Projeto
 
-- **Normalização**: Modelo em Terceira Forma Normal (3FN).
+- **Normalização**: Modelo em Terceira Forma Normal (3FN). DER conceitual, lógico e justificativa em [`docs/modelagem.md`](docs/modelagem.md).
 
 - **Sem Conflito de Horário**: Utilização de `EXCLUDE USING gist (sala_id WITH =, periodo WITH &&)` para evitar reservas sobrepostas via motor do banco.
 
 - **Triggers**: Auditoria automática e restrição do limite de reservas por usuário.
+
+- **Functions/Procedures**: `pr_criar_reserva`, `pr_cancelar_reserva`, `taxa_ocupacao(sala, mes)` e `pr_atualizar_ocupacao` (refresh da materialized view), com mensagens via `RAISE EXCEPTION`.
+
+- **Concorrência**: roteiro com duas sessões simultâneas em `database/08_concorrencia.sql`.
 
 - **Segurança RBAC**: Permissões gerenciadas via Role `app_reservas` sem acesso direto às tabelas base.
 
@@ -39,6 +43,8 @@ Aplicação CLI em Python desenvolvida para a disciplina de Banco de Dados I. To
    psql -U postgres -f database/06_security.sql
 
    psql -U postgres -f database/07_indexes_explain.sql
+
+   # 08_concorrencia.sql e um roteiro para executar em DOIS terminais (nao rode com -f)
 
    ```
 

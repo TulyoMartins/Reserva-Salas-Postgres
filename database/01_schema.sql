@@ -33,7 +33,9 @@ CREATE TABLE recurso (
 
 -- 4. Tabela SALA_RECURSO (N:N)
 CREATE TABLE sala_recurso (
+    -- CASCADE: se a sala deixa de existir, a lista de recursos dela perde o sentido
     sala_id INT NOT NULL REFERENCES sala(id) ON DELETE CASCADE,
+    -- RESTRICT: nao se apaga um recurso que ainda esta instalado em alguma sala
     recurso_id INT NOT NULL REFERENCES recurso(id) ON DELETE RESTRICT,
     quantidade INT NOT NULL DEFAULT 1 CHECK (quantidade > 0),
     PRIMARY KEY (sala_id, recurso_id)
@@ -42,6 +44,7 @@ CREATE TABLE sala_recurso (
 -- 5. Tabela RESERVA
 CREATE TABLE reserva (
     id SERIAL PRIMARY KEY,
+    -- RESTRICT: reservas sao historico; sala/usuario com reservas nao podem ser apagados
     sala_id INT NOT NULL REFERENCES sala(id) ON DELETE RESTRICT,
     usuario_id INT NOT NULL REFERENCES usuario(id) ON DELETE RESTRICT,
     periodo TSTZRANGE NOT NULL,
@@ -57,6 +60,7 @@ CREATE TABLE reserva (
 -- 6. Tabela LOG_RESERVA (Auditoria)
 CREATE TABLE log_reserva (
     id SERIAL PRIMARY KEY,
+    -- Sem FK proposital: o log de auditoria deve sobreviver mesmo se a reserva for apagada
     reserva_id INT,
     operacao VARCHAR(10) NOT NULL,
     usuario_bd VARCHAR(50) NOT NULL DEFAULT SESSION_USER, -- SESSION_USER: registra o usuario real mesmo em procedures SECURITY DEFINER

@@ -68,8 +68,20 @@ BEGIN
         RAISE EXCEPTION 'A data/hora final deve ser maior que a data/hora inicial.';
     END IF;
 
+    IF p_fim - p_inicio < INTERVAL '30 minutes' THEN
+        RAISE EXCEPTION 'A reserva deve ter duração mínima de 30 minutos.';
+    END IF;
+
     IF p_inicio < CURRENT_TIMESTAMP THEN
         RAISE EXCEPTION 'Não é permitido criar reservas no passado.';
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM sala WHERE id = p_sala_id) THEN
+        RAISE EXCEPTION 'Sala ID % não encontrada.', p_sala_id;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM usuario WHERE id = p_usuario_id) THEN
+        RAISE EXCEPTION 'Usuário ID % não encontrado.', p_usuario_id;
     END IF;
 
     INSERT INTO reserva (sala_id, usuario_id, periodo, status)
@@ -106,5 +118,51 @@ BEGIN
     END IF;
 
     UPDATE reserva SET status = 'CANCELADA' WHERE id = p_reserva_id;
+END;
+$$;
+
+-- Function: Taxa de ocupacao de uma sala em um mes (percentual do tempo do mes reservado)
+-- Uso: SELECT taxa_ocupacao(1, '2025-06');
+CREATE OR REPLACE FUNCTION taxa_ocupacao(
+    p_sala_id INT,
+    p_mes TEXT  -- formato 'AAAA-MM'
+)
+RETURNS NUMERIC
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_inicio_mes TIMESTAMPTZ;
+    v_fim_mes    TIMESTAMPTZ;
+    v_horas_mes  NUMERIC;
+    v_horas_reservadas NUMERIC;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM sala WHERE id = p_sala_id) THEN
+        RAISE EXCEPTION 'Sala ID % não encontrada.', p_sala_id;
+    END IF;
+
+    IF p_mes IS NULL OR p_mes !~ '^[0-9]{4}-(0[1-9]|1[0-2])$' THEN
+        RAISE EXCEPTION 'Mês inválido: "%". Use o formato AAAA-MM.', p_mes;
+    END IF;
+
+    v_inicio_mes := (p_mes || '-01')::timestamptz;
+    v_fim_mes    := v_inicio_mes + INTERVAL '1 month';
+    v_horas_mes  := EXTRACT(EPOCH FROM (v_fim_mes - v_inicio_mes)) / 3600;
+
+    -- Intersecao (*) do periodo da reserva com o mes: reservas que cruzam a virada
+    -- do mes contam apenas a parte que cai dentro dele.
+    SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (
+               upper(r.periodo * tstzrange(v_inicio_mes, v_fim_mes, '[)'))
+             - lower(r.periodo * tstzrange(v_inicio_mes, v_fim_mes, '[)'))
+           )) / 3600), 0)
+      INTO v_horas_reservadas
+      FROM reserva r
+     WHERE r.sala_id = p_sala_id
+       AND r.status = 'ATIVA'
+       AND r.periodo && tstzrange(v_inicio_mes, v_fim_mes, '[)');
+
+    RETURN ROUND(v_horas_reservadas / v_horas_mes * 100, 2);
 END;
 $$;
