@@ -24,7 +24,8 @@ SELECT
     upper(r.periodo) AS fim,
     r.status
 FROM usuario u
-JOIN reserva r ON u.id = r.usuario_id;
+JOIN reserva r ON u.id = r.usuario_id
+JOIN sala s ON s.id = r.sala_id;
 
 -- Materialized View: Taxa de Ocupação Mensal
 CREATE MATERIALIZED VIEW mv_ocupacao_mensal AS

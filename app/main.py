@@ -1,9 +1,20 @@
 import psycopg
-from psycopg import errors
+from psycopg import errors, pq
+import os
 import sys
 
 # Ajuste com a porta e senha do seu PostgreSQL local se for diferente
-DB_URI = "postgresql://app_reservas:SenhaSegura123!@localhost:5432/postgres"
+# (ou defina a variavel de ambiente DB_URI)
+DB_URI = os.environ.get("DB_URI", "postgresql://app_reservas:SenhaSegura123!@localhost:5432/postgres")
+
+def mensagem_erro(e):
+    """Mensagem enviada pelo banco (RAISE EXCEPTION), decodificada em UTF-8.
+    Evita acentos corrompidos que o psycopg pode gerar no Windows."""
+    if getattr(e, "pgresult", None) is not None:
+        raw = e.pgresult.error_field(pq.DiagnosticField.MESSAGE_PRIMARY)
+        if raw:
+            return raw.decode("utf-8", errors="replace")
+    return str(e)
 
 def get_connection():
     try:
@@ -49,10 +60,10 @@ def criar_reserva():
                 print("ERRO DO BANCO: Conflito de horario! A sala ja esta reservada nesse periodo.")
             except errors.RaiseException as e:
                 conn.rollback()
-                print(f"ERRO DE REGRA DE NEGOCIO (PostgreSQL): {e.diag.message_primary}")
+                print(f"ERRO DE REGRA DE NEGOCIO (PostgreSQL): {mensagem_erro(e)}")
             except Exception as e:
                 conn.rollback()
-                print(f"Erro inesperado: {e}")
+                print(f"Erro inesperado: {mensagem_erro(e)}")
 
 def cancelar_reserva():
     print("\n--- CANCELAR RESERVA ---")
@@ -67,16 +78,18 @@ def cancelar_reserva():
                 print("Sucesso: Reserva cancelada!")
             except errors.RaiseException as e:
                 conn.rollback()
-                print(f"ERRO DO BANCO: {e.diag.message_primary}")
+                print(f"ERRO DO BANCO: {mensagem_erro(e)}")
             except Exception as e:
                 conn.rollback()
-                print(f"Erro inesperado: {e}")
+                print(f"Erro inesperado: {mensagem_erro(e)}")
 
 def relatorio_ocupacao():
     query = """
-        SELECT sala_nome, mes_ano, total_reservas, horas_reservadas
+        SELECT sala_nome, mes_ano, total_reservas, horas_reservadas,
+               taxa_ocupacao(sala_id, mes_ano) AS taxa
         FROM mv_ocupacao_mensal
-        ORDER BY mes_ano DESC NULLS LAST, sala_nome
+        WHERE mes_ano IS NOT NULL
+        ORDER BY mes_ano DESC, sala_id
         LIMIT 20;
     """
     with get_connection() as conn:
@@ -88,7 +101,7 @@ def relatorio_ocupacao():
             rows = cur.fetchall()
             print("\n--- RELATORIO DE OCUPACAO MENSAL ---")
             for r in rows:
-                print(f"Sala: {r[0]} | Mes: {r[1]} | Reservas: {r[2]} | Total Horas: {r[3]}h")
+                print(f"Sala: {r[0]} | Mes: {r[1]} | Reservas: {r[2]} | Total Horas: {r[3]}h | Ocupacao: {r[4]}%")
 
 def menu():
     while True:
@@ -112,7 +125,7 @@ def menu():
         except ValueError:
             print("Entrada invalida: digite um numero inteiro.")
         except psycopg.Error as e:
-            print(f"Erro do banco de dados: {e}")
+            print(f"Erro do banco de dados: {mensagem_erro(e)}")
 
 if __name__ == "__main__":
     menu()

@@ -16,3 +16,4 @@ GRANT SELECT ON mv_ocupacao_mensal TO app_reservas;
 GRANT EXECUTE ON PROCEDURE pr_criar_reserva(INT, INT, TIMESTAMPTZ, TIMESTAMPTZ) TO app_reservas;
 GRANT EXECUTE ON PROCEDURE pr_cancelar_reserva(INT, INT) TO app_reservas;
 GRANT EXECUTE ON PROCEDURE pr_atualizar_ocupacao() TO app_reservas;
+GRANT EXECUTE ON FUNCTION taxa_ocupacao(INT, TEXT) TO app_reservas;
