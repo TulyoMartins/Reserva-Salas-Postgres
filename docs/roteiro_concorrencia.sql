@@ -27,7 +27,7 @@ CALL pr_criar_reserva(1, 2, '2030-03-10 14:30:00', '2030-03-10 15:30:00', 20);
 COMMIT;
 
 -- [PASSO 4 - SESSAO B: Sasuke] e liberada imediatamente e recebe o erro:
--- ERROR:  Conflito de horário: a sala "Sala Maracanã" já está reservada de 10/03/2030 14:00 até 15:00 nesse período.
+-- ERROR:  Conflito de horário: já existe uma reserva em "Sala Maracanã" de 10/03/2030 14:00 até 15:00.
 ROLLBACK;
 
 -- ---------------------------------------------------------------------

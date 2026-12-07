@@ -61,7 +61,7 @@ BEGIN
     FROM sala WHERE id = NEW.sala_id;
 
     IF NEW.qtd_participantes > v_capacidade THEN
-        RAISE EXCEPTION 'Capacidade excedida: a sala "%" comporta % pessoas e foram informados % participantes.',
+        RAISE EXCEPTION 'Capacidade excedida: "%" comporta % pessoas e foram informados % participantes.',
             v_sala_nome, v_capacidade, NEW.qtd_participantes;
     END IF;
     RETURN NEW;
@@ -136,7 +136,7 @@ BEGIN
                AND r.periodo && tstzrange(p_inicio, p_fim, '[)')
              LIMIT 1;
 
-            RAISE EXCEPTION 'Conflito de horário: a sala "%" já está reservada de % até % nesse período.',
+            RAISE EXCEPTION 'Conflito de horário: já existe uma reserva em "%" de % até %.',
                 v_sala_nome, v_conflito_inicio, v_conflito_fim;
     END;
 END;

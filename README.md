@@ -215,9 +215,9 @@ O menu tem as 4 funcionalidades pedidas no enunciado. A aplicação **não valid
 |---|---|---|---|
 | 1 | 2 – Criar | sala **1** (Maracanã), usuário **1** (Naruto), `2030-03-10 14:00:00` a `2030-03-10 15:00:00`, 30 pessoas | `Sucesso: Reserva criada com sucesso!` |
 | 2 | 1 – Agenda | `2030-03-10`, sala 1 | Mostra a reserva do Naruto (**anote o número da reserva**, ex.: `#12001`) |
-| 3 | 2 – Criar | sala 1, usuário **2** (Sasuke), `2030-03-10 14:30:00` a `2030-03-10 15:30:00`, 20 pessoas | `Conflito de horário: a sala "Sala Maracanã" já está reservada de 10/03/2030 14:00 até 15:00 nesse período.` |
+| 3 | 2 – Criar | sala 1, usuário **2** (Sasuke), `2030-03-10 14:30:00` a `2030-03-10 15:30:00`, 20 pessoas | `Conflito de horário: já existe uma reserva em "Sala Maracanã" de 10/03/2030 14:00 até 15:00.` |
 | 4 | 2 – Criar | sala 1, usuário 2 (Sasuke), `2030-03-10 15:00:00` a `2030-03-10 16:00:00`, 20 pessoas | Aceita: o intervalo é `[)`, então 15:00 não conflita |
-| 5 | 2 – Criar | sala **10** (Câmara do Tempo), usuário **7** (Goku), `2030-03-10 14:00:00` a `15:00:00`, **3 pessoas** | `Capacidade excedida: a sala "Laboratório Câmara do Tempo" comporta 2 pessoas...` (só entram 2, como no anime) |
+| 5 | 2 – Criar | sala **10** (Câmara do Tempo), usuário **7** (Goku), `2030-03-10 14:00:00` a `15:00:00`, **3 pessoas** | `Capacidade excedida: "Laboratório Câmara do Tempo" comporta 2 pessoas...` (só entram 2, como no anime) |
 | 6 | 2 – Criar | sala **7** (Kame House), usuário **10** (Mestre Kame), `14:00:00` a `14:10:00`, 2 pessoas | `A reserva deve ter duração mínima de 30 minutos.` |
 | 7 | 2 – Criar | 4 reservas futuras para o usuário **8** (Vegeta), em dias diferentes | A 4ª é bloqueada: `Limite atingido: o usuário "Vegeta" (ID 8) já possui 3 reservas ativas futuras.` |
 | 8 | 3 – Cancelar | reserva do passo 1, usuário **2** (Sasuke tentando cancelar a reserva do Naruto) | `Usuário não tem permissão para cancelar esta reserva.` |
@@ -298,7 +298,7 @@ Todas as regras de negócio usam `RAISE EXCEPTION` com mensagens em português. 
 
 | Situação | Quem bloqueia | Mensagem |
 |---|---|---|
-| Horário ocupado | constraint `EXCLUDE` (a procedure captura o erro e gera a mensagem) | `Conflito de horário: a sala "..." já está reservada de ... até ...` |
+| Horário ocupado | constraint `EXCLUDE` (a procedure captura o erro e gera a mensagem) | `Conflito de horário: já existe uma reserva em "..." de ... até ...` |
 | Fim antes do início / menos de 30 min / data no passado | `pr_criar_reserva` | Mensagem específica para cada caso |
 | Sala ou usuário inexistente | `pr_criar_reserva` | `Sala ID X não encontrada.` |
 | Mais de 3 reservas futuras | trigger | `Limite atingido: ...` |
