@@ -86,17 +86,15 @@ SELECT
     s.id AS sala_id,
     floor(random() * 1000 + 1)::int AS usuario_id,
     tstzrange(
-        t.inicio,
-        t.inicio + ((30 + floor(random() * 11) * 15) || ' minutes')::interval,  -- 30 a 180 min
+        '2025-01-01 08:00:00+00'::timestamptz + g.i * INTERVAL '1 hour',                -- inicio: 1 hora a mais a cada reserva
+        '2025-01-01 08:00:00+00'::timestamptz + g.i * INTERVAL '1 hour'
+            + (30 + floor(random() * 11) * 15) * INTERVAL '1 minute',                    -- fim: inicio + 30 a 180 min
         '[)'
     ),
     floor(random() * LEAST(10, s.capacidade) + 1)::int,  -- nunca passa da capacidade da sala
     'ATIVA'
 FROM generate_series(1, 12000) g(i)
-JOIN sala s ON s.id = (g.i % 50) + 1
-CROSS JOIN LATERAL (
-    SELECT '2025-01-01 08:00:00+00'::timestamptz + (g.i || ' hours')::interval AS inicio
-) t;
+INNER JOIN sala s ON s.id = (g.i % 50) + 1;
 
 -- Algumas reservas canceladas, para o ROLLUP por status e a auditoria terem variedade
 UPDATE reserva SET status = 'CANCELADA' WHERE random() < 0.05;  -- ~5% canceladas

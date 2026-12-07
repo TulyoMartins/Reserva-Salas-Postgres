@@ -182,7 +182,7 @@ e só então decide. A aplicação não faz nenhuma validação: tudo é garanti
 
 Script: `database/05_analytics.sql` (primeiras linhas de cada resultado).
 
-**1. Window Function: Ranking dos usuários que mais reservaram salas** — (10 rows)
+**1. JOIN + Window Function: Ranking dos usuários que mais reservaram salas** — (10 rows)
 
 ```
     nome     | total_reservas | ranking 
@@ -196,7 +196,7 @@ Script: `database/05_analytics.sql` (primeiras linhas de cada resultado).
  ...
 ```
 
-**2. CTE: Salas com ocupação acima da média geral** — (22 rows)
+**2. CTE + Subconsulta: Salas com horas reservadas acima da média** — (22 rows)
 
 ```
             nome             | total_horas 
@@ -210,7 +210,7 @@ Script: `database/05_analytics.sql` (primeiras linhas de cada resultado).
  ...
 ```
 
-**3. Subconsulta no HAVING: Usuários que reservaram no Bloco A** — (73 rows)
+**3. JOIN + GROUP BY/HAVING: Usuários com mais de 5 reservas no Bloco A** — (73 rows)
 
 ```
       nome      | qtd 
@@ -238,7 +238,7 @@ Script: `database/05_analytics.sql` (primeiras linhas de cada resultado).
  ...
 ```
 
-**5. Subconsulta Correlacionada: Última reserva realizada por usuário** — (1000 rows)
+**5. LEFT JOIN: Data da reserva mais recente de cada usuário** — (1000 rows)
 
 ```
       nome      |     ultima_reserva     

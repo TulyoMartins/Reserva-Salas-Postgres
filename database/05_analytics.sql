@@ -1,45 +1,46 @@
--- 1. Window Function: Ranking dos usuários que mais reservaram salas
-SELECT 
+-- 1. JOIN + Window Function: Ranking dos usuários que mais reservaram salas
+SELECT
     u.nome,
     COUNT(r.id) AS total_reservas,
     DENSE_RANK() OVER (ORDER BY COUNT(r.id) DESC) AS ranking
 FROM usuario u
-JOIN reserva r ON u.id = r.usuario_id
+INNER JOIN reserva r ON r.usuario_id = u.id
 GROUP BY u.id, u.nome
 ORDER BY total_reservas DESC, u.nome
 LIMIT 10;
 
--- 2. CTE: Salas com ocupação acima da média geral
+-- 2. CTE + Subconsulta: Salas com horas reservadas acima da média
 WITH horas_por_sala AS (
-    SELECT sala_id, ROUND(SUM(EXTRACT(EPOCH FROM (upper(periodo) - lower(periodo)))/3600)::numeric, 2) AS total_horas
-    FROM reserva WHERE status = 'ATIVA' GROUP BY sala_id
-),
-media_geral AS (
-    SELECT AVG(total_horas) AS media FROM horas_por_sala
+    SELECT s.nome,
+           ROUND(SUM(EXTRACT(EPOCH FROM upper(r.periodo) - lower(r.periodo)) / 3600), 2) AS total_horas
+    FROM sala s
+    INNER JOIN reserva r ON r.sala_id = s.id
+    WHERE r.status = 'ATIVA'
+    GROUP BY s.id, s.nome
 )
-SELECT s.nome, h.total_horas
-FROM horas_por_sala h
-JOIN sala s ON s.id = h.sala_id
-WHERE h.total_horas > (SELECT media FROM media_geral);
+SELECT nome, total_horas
+FROM horas_por_sala
+WHERE total_horas > (SELECT AVG(total_horas) FROM horas_por_sala);
 
--- 3. Subconsulta no HAVING: Usuários que reservaram no Bloco A
+-- 3. JOIN + GROUP BY/HAVING: Usuários com mais de 5 reservas no Bloco A
 SELECT u.nome, COUNT(r.id) AS qtd
 FROM usuario u
-JOIN reserva r ON u.id = r.usuario_id
-WHERE r.sala_id IN (SELECT id FROM sala WHERE localizacao LIKE 'Bloco A%')
+INNER JOIN reserva r ON r.usuario_id = u.id
+INNER JOIN sala s    ON s.id = r.sala_id
+WHERE s.localizacao LIKE 'Bloco A%'
 GROUP BY u.id, u.nome
 HAVING COUNT(r.id) > 5;
 
 -- 4. GROUP BY + ROLLUP: Totalizador por tipo de usuário e status
 SELECT u.tipo, r.status, COUNT(r.id) AS total
 FROM reserva r
-JOIN usuario u ON r.usuario_id = u.id
+INNER JOIN usuario u ON u.id = r.usuario_id
 GROUP BY ROLLUP(u.tipo, r.status);
 
--- 5. Subconsulta Correlacionada: Última reserva realizada por usuário
-SELECT u.nome, 
-       (SELECT lower(r.periodo) 
-        FROM reserva r 
-        WHERE r.usuario_id = u.id 
-        ORDER BY r.criado_em DESC, r.id DESC LIMIT 1) AS ultima_reserva
-FROM usuario u;
+-- 5. LEFT JOIN: Data da reserva mais recente de cada usuário
+--    (LEFT JOIN mantém também quem nunca reservou, com valor vazio)
+SELECT u.nome, MAX(lower(r.periodo)) AS ultima_reserva
+FROM usuario u
+LEFT JOIN reserva r ON r.usuario_id = u.id
+GROUP BY u.id, u.nome
+ORDER BY u.id;

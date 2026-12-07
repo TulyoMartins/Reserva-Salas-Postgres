@@ -31,14 +31,16 @@ DECLARE
     v_nome VARCHAR(100);
 BEGIN
     IF NEW.status = 'ATIVA' THEN
-        SELECT COUNT(*) INTO v_qtd
-        FROM reserva
-        WHERE usuario_id = NEW.usuario_id
-          AND status = 'ATIVA'
-          AND lower(periodo) > CURRENT_TIMESTAMP;
+        -- LEFT JOIN: traz o nome do usuario e conta as reservas ativas futuras dele (0 se nao tiver)
+        SELECT u.nome, COUNT(r.id) INTO v_nome, v_qtd
+        FROM usuario u
+        LEFT JOIN reserva r ON r.usuario_id = u.id
+                           AND r.status = 'ATIVA'
+                           AND lower(r.periodo) > CURRENT_TIMESTAMP
+        WHERE u.id = NEW.usuario_id
+        GROUP BY u.nome;
 
         IF v_qtd >= 3 THEN
-            SELECT nome INTO v_nome FROM usuario WHERE id = NEW.usuario_id;
             RAISE EXCEPTION 'Limite atingido: o usuário "%" (ID %) já possui 3 reservas ativas futuras.', v_nome, NEW.usuario_id;
         END IF;
     END IF;
@@ -105,11 +107,13 @@ BEGIN
         RAISE EXCEPTION 'Não é permitido criar reservas no passado.';
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM sala WHERE id = p_sala_id) THEN
+    PERFORM 1 FROM sala WHERE id = p_sala_id;
+    IF NOT FOUND THEN
         RAISE EXCEPTION 'Sala ID % não encontrada.', p_sala_id;
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM usuario WHERE id = p_usuario_id) THEN
+    PERFORM 1 FROM usuario WHERE id = p_usuario_id;
+    IF NOT FOUND THEN
         RAISE EXCEPTION 'Usuário ID % não encontrado.', p_usuario_id;
     END IF;
 
@@ -187,12 +191,12 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-    v_inicio_mes TIMESTAMPTZ;
-    v_fim_mes    TIMESTAMPTZ;
-    v_horas_mes  NUMERIC;
+    v_mes              TSTZRANGE;
+    v_horas_mes        NUMERIC;
     v_horas_reservadas NUMERIC;
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM sala WHERE id = p_sala_id) THEN
+    PERFORM 1 FROM sala WHERE id = p_sala_id;
+    IF NOT FOUND THEN
         RAISE EXCEPTION 'Sala ID % não encontrada.', p_sala_id;
     END IF;
 
@@ -200,21 +204,18 @@ BEGIN
         RAISE EXCEPTION 'Mês inválido: "%". Use o formato AAAA-MM.', p_mes;
     END IF;
 
-    v_inicio_mes := (p_mes || '-01')::timestamptz;
-    v_fim_mes    := v_inicio_mes + INTERVAL '1 month';
-    v_horas_mes  := EXTRACT(EPOCH FROM (v_fim_mes - v_inicio_mes)) / 3600;
+    -- O mes inteiro como um intervalo: do dia 1 ate o dia 1 do mes seguinte
+    v_mes       := tstzrange((p_mes || '-01')::timestamptz, (p_mes || '-01')::timestamptz + INTERVAL '1 month', '[)');
+    v_horas_mes := EXTRACT(EPOCH FROM upper(v_mes) - lower(v_mes)) / 3600;
 
-    -- Intersecao (*) do periodo da reserva com o mes: reservas que cruzam a virada
-    -- do mes contam apenas a parte que cai dentro dele.
-    SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (
-               upper(r.periodo * tstzrange(v_inicio_mes, v_fim_mes, '[)'))
-             - lower(r.periodo * tstzrange(v_inicio_mes, v_fim_mes, '[)'))
-           )) / 3600), 0)
+    -- periodo * v_mes = parte da reserva que cai dentro do mes (intersecao).
+    -- Reservas que cruzam a virada do mes contam so a parte dentro dele.
+    SELECT COALESCE(SUM(EXTRACT(EPOCH FROM upper(r.periodo * v_mes) - lower(r.periodo * v_mes)) / 3600), 0)
       INTO v_horas_reservadas
       FROM reserva r
      WHERE r.sala_id = p_sala_id
        AND r.status = 'ATIVA'
-       AND r.periodo && tstzrange(v_inicio_mes, v_fim_mes, '[)');
+       AND r.periodo && v_mes;
 
     RETURN ROUND(v_horas_reservadas / v_horas_mes * 100, 2);
 END;

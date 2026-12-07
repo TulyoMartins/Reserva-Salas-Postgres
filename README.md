@@ -187,7 +187,7 @@ Os dados de exemplo homenageiam **Flamengo**, **Naruto** e **Dragon Ball**:
 | `database/02_functions_triggers.sql` | Triggers e functions/procedures |
 | `database/03_views.sql` | `v_agenda_dia`, `v_reservas_usuario` e `mv_ocupacao_mensal` |
 | `database/04_seed_data.sql` | Carga: 1.000 usuários (com personagens de Naruto e Dragon Ball), 50 salas (com salas temáticas do Flamengo, Naruto e Dragon Ball), recursos e 12.000 reservas |
-| `database/05_analytics.sql` | 5 consultas analíticas (window function, CTE, HAVING, ROLLUP, subconsulta) |
+| `database/05_analytics.sql` | 5 consultas analíticas com INNER/LEFT JOIN (window function, CTE com subconsulta, GROUP BY/HAVING, ROLLUP) |
 | `database/06_security.sql` | Role `app_reservas` e permissões |
 | `database/07_indexes_explain.sql` | 2 índices com `EXPLAIN ANALYZE` antes/depois |
 | `docs/modelagem.md` | DER conceitual e lógico, 3FN e justificativa dos `ON DELETE` |
