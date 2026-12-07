@@ -7,7 +7,9 @@ SELECT
     u.nome AS usuario_nome,
     lower(r.periodo) AS hora_inicio,
     upper(r.periodo) AS hora_fim,
-    DATE(lower(r.periodo)) AS data_reserva
+    DATE(lower(r.periodo)) AS data_reserva,
+    r.qtd_participantes,
+    s.capacidade
 FROM reserva r
 JOIN sala s ON r.sala_id = s.id
 JOIN usuario u ON r.usuario_id = u.id

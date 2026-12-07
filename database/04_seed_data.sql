@@ -29,17 +29,27 @@ JOIN recurso r ON r.nome = 'Ar Condicionado'
               OR (r.nome = 'Computadores i7' AND s.id % 5 = 0);
 
 -- Carga Massiva (+10.000 Reservas sem sobreposição)
-INSERT INTO reserva (sala_id, usuario_id, periodo, status)
-SELECT 
+-- Cada sala recebe uma reserva a cada 50 horas (i % 50), entao reservas da mesma
+-- sala nunca se sobrepoem, mesmo com duracao aleatoria de 30 a 180 minutos.
+-- Usuario e duracao aleatorios geram dados variados para as consultas analiticas.
+INSERT INTO reserva (sala_id, usuario_id, periodo, qtd_participantes, status)
+SELECT
     (i % 50) + 1 AS sala_id,
-    (i % 1000) + 1 AS usuario_id,
+    floor(random() * 1000 + 1)::int AS usuario_id,
     tstzrange(
-        '2025-01-01 08:00:00+00'::timestamptz + (i || ' hours')::interval,
-        '2025-01-01 08:50:00+00'::timestamptz + (i || ' hours')::interval,
+        inicio,
+        inicio + ((30 + floor(random() * 11) * 15) || ' minutes')::interval,  -- 30 a 180 min
         '[)'
     ),
+    floor(random() * 10 + 1)::int,  -- 1 a 10 participantes (menor sala comporta 10)
     'ATIVA'
-FROM generate_series(1, 12000) s(i);
+FROM generate_series(1, 12000) s(i)
+CROSS JOIN LATERAL (
+    SELECT '2025-01-01 08:00:00+00'::timestamptz + (i || ' hours')::interval AS inicio
+) t;
+
+-- Algumas reservas canceladas, para o ROLLUP por status e a auditoria terem variedade
+UPDATE reserva SET status = 'CANCELADA' WHERE random() < 0.05;  -- ~5% canceladas
 
 -- A materialized view foi criada (03_views.sql) antes da carga: atualiza para incluir os dados
 REFRESH MATERIALIZED VIEW mv_ocupacao_mensal;

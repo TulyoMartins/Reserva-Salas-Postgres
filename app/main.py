@@ -27,9 +27,11 @@ def listar_agenda_dia():
     data = input("Digite a data (AAAA-MM-DD): ")
     sala_id = input("ID da Sala: ")
     query = """
-        SELECT reserva_id, sala_nome, usuario_nome, hora_inicio, hora_fim 
-        FROM v_agenda_dia 
-        WHERE sala_id = %s AND data_reserva = %s;
+        SELECT reserva_id, sala_nome, usuario_nome, hora_inicio, hora_fim,
+               qtd_participantes, capacidade
+        FROM v_agenda_dia
+        WHERE sala_id = %s AND data_reserva = %s
+        ORDER BY hora_inicio;
     """
     with get_connection() as conn:
         with conn.cursor() as cur:
@@ -39,7 +41,7 @@ def listar_agenda_dia():
             if not rows:
                 print("Nenhuma reserva encontrada para este dia.")
             for r in rows:
-                print(f"Reserva #{r[0]} | Usuario: {r[2]} | {r[3].strftime('%H:%M')} ate {r[4].strftime('%H:%M')}")
+                print(f"Reserva #{r[0]} | Usuario: {r[2]} | {r[3].strftime('%H:%M')} ate {r[4].strftime('%H:%M')} | Participantes: {r[5]}/{r[6]}")
 
 def criar_reserva():
     print("\n--- CRIAR RESERVA ---")
@@ -47,12 +49,13 @@ def criar_reserva():
     usuario_id = int(input("Seu ID de Usuario: "))
     inicio = input("Inicio (AAAA-MM-DD HH:MM:SS): ")
     fim = input("Fim (AAAA-MM-DD HH:MM:SS): ")
+    participantes = int(input("Quantidade de participantes: "))
 
     with get_connection() as conn:
         with conn.cursor() as cur:
             try:
-                cur.execute("CALL pr_criar_reserva(%s, %s, %s::timestamptz, %s::timestamptz);", 
-                            (sala_id, usuario_id, inicio, fim))
+                cur.execute("CALL pr_criar_reserva(%s, %s, %s::timestamptz, %s::timestamptz, %s);",
+                            (sala_id, usuario_id, inicio, fim, participantes))
                 conn.commit()
                 print("Sucesso: Reserva criada com sucesso!")
             except errors.ExclusionViolation:
