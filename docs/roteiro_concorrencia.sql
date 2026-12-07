@@ -5,6 +5,7 @@
 -- Abra DOIS terminais conectados como app_reservas:
 --   psql "postgresql://app_reservas:SenhaSegura123!@localhost:5432/postgres"
 -- e execute os passos na ordem indicada (A = terminal 1, B = terminal 2).
+-- Com Docker: docker compose exec db psql -U app_reservas -d postgres  (em cada terminal)
 -- Use uma data futura (ajuste se necessario).
 -- =====================================================================
 

@@ -11,7 +11,7 @@ LIMIT 10;
 
 -- 2. CTE: Salas com ocupação acima da média geral
 WITH horas_por_sala AS (
-    SELECT sala_id, SUM(EXTRACT(EPOCH FROM (upper(periodo) - lower(periodo)))/3600) AS total_horas
+    SELECT sala_id, ROUND(SUM(EXTRACT(EPOCH FROM (upper(periodo) - lower(periodo)))/3600)::numeric, 2) AS total_horas
     FROM reserva WHERE status = 'ATIVA' GROUP BY sala_id
 ),
 media_geral AS (

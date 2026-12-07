@@ -48,6 +48,7 @@ CREATE TABLE reserva (
     sala_id INT NOT NULL REFERENCES sala(id) ON DELETE RESTRICT,
     usuario_id INT NOT NULL REFERENCES usuario(id) ON DELETE RESTRICT,
     periodo TSTZRANGE NOT NULL,
+    qtd_participantes INT NOT NULL DEFAULT 1 CHECK (qtd_participantes > 0),
     status enum_status_reserva NOT NULL DEFAULT 'ATIVA',
     criado_em TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_duracao_minima CHECK (upper(periodo) - lower(periodo) >= INTERVAL '30 minutes'),

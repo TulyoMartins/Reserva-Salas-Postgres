@@ -1,0 +1,23 @@
+# Sobe um PostgreSQL 16 ja com todo o projeto instalado.
+# Os scripts de database/ (01 a 07) rodam automaticamente, em ordem, na PRIMEIRA vez.
+#
+#   docker compose up -d          -> cria e popula o banco (aguarde ~20s)
+#   docker compose logs -f db     -> acompanha a execucao dos scripts
+#   docker compose down -v        -> apaga tudo (para recriar do zero)
+#
+# Conexao da aplicacao: postgresql://app_reservas:SenhaSegura123!@localhost:5432/postgres
+services:
+  db:
+    image: postgres:16
+    container_name: reserva_salas_db
+    environment:
+      POSTGRES_PASSWORD: postgres   # senha do superusuario (apenas ambiente de desenvolvimento)
+      POSTGRES_DB: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./database:/docker-entrypoint-initdb.d:ro
+      - dados_pg:/var/lib/postgresql/data
+
+volumes:
+  dados_pg:

@@ -48,12 +48,35 @@ CREATE TRIGGER trg_validar_limite_reservas
 BEFORE INSERT ON reserva
 FOR EACH ROW EXECUTE FUNCTION fn_trg_validar_limite_reservas();
 
+-- Trigger (c): Numero de participantes nao pode ultrapassar a capacidade da sala
+CREATE OR REPLACE FUNCTION fn_trg_validar_capacidade()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_capacidade INT;
+    v_sala_nome  VARCHAR(50);
+BEGIN
+    SELECT capacidade, nome INTO v_capacidade, v_sala_nome
+    FROM sala WHERE id = NEW.sala_id;
+
+    IF NEW.qtd_participantes > v_capacidade THEN
+        RAISE EXCEPTION 'Capacidade excedida: a % comporta % pessoas e foram informados % participantes.',
+            v_sala_nome, v_capacidade, NEW.qtd_participantes;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_validar_capacidade
+BEFORE INSERT OR UPDATE OF qtd_participantes, sala_id ON reserva
+FOR EACH ROW EXECUTE FUNCTION fn_trg_validar_capacidade();
+
 -- Procedure: Criar Reserva (atômica; commit/rollback feito pela aplicação)
 CREATE OR REPLACE PROCEDURE pr_criar_reserva(
     p_sala_id INT,
     p_usuario_id INT,
     p_inicio TIMESTAMPTZ,
-    p_fim TIMESTAMPTZ
+    p_fim TIMESTAMPTZ,
+    p_qtd_participantes INT DEFAULT 1
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -84,8 +107,13 @@ BEGIN
         RAISE EXCEPTION 'Usuário ID % não encontrado.', p_usuario_id;
     END IF;
 
-    INSERT INTO reserva (sala_id, usuario_id, periodo, status)
-    VALUES (p_sala_id, p_usuario_id, tstzrange(p_inicio, p_fim, '[)'), 'ATIVA');
+    IF p_qtd_participantes IS NULL OR p_qtd_participantes <= 0 THEN
+        RAISE EXCEPTION 'A quantidade de participantes deve ser maior que zero.';
+    END IF;
+
+    -- Capacidade da sala e limite de reservas sao validados pelos triggers
+    INSERT INTO reserva (sala_id, usuario_id, periodo, qtd_participantes, status)
+    VALUES (p_sala_id, p_usuario_id, tstzrange(p_inicio, p_fim, '[)'), p_qtd_participantes, 'ATIVA');
 END;
 $$;
 

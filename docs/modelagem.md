@@ -51,6 +51,7 @@ erDiagram
         INT sala_id FK "ON DELETE RESTRICT"
         INT usuario_id FK "ON DELETE RESTRICT"
         TSTZRANGE periodo "NOT NULL, CHECK >= 30 min"
+        INT qtd_participantes "CHECK > 0, <= capacidade (trigger)"
         enum_status_reserva status "ATIVA | CANCELADA"
         TIMESTAMPTZ criado_em
     }
