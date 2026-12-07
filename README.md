@@ -4,63 +4,135 @@ Aplicação CLI em Python desenvolvida para a disciplina de Banco de Dados I. To
 
 ##  Tecnologias
 
-- **PostgreSQL 15+**
-
+- **PostgreSQL 16** (rodando no Docker)
 - **PL/pgSQL**
+- **Python 3.10+** com psycopg 3 (SQL escrito à mão, sem ORM)
 
-- **Python 3.10+** (psycopg 3 sem ORM)
+##  Como funciona
 
-##  Destaques do Projeto
+O projeto tem **duas partes**:
 
-- **Normalização**: Modelo em Terceira Forma Normal (3FN). DER conceitual, lógico e justificativa em [`docs/modelagem.md`](docs/modelagem.md).
+1. **O banco de dados (PostgreSQL)**, onde ficam **todas as regras**: conflito de horário, limite de reservas, capacidade da sala, auditoria e permissões.
+2. **A aplicação (Python)**, que é só uma **"casca"**: mostra um menu, envia o que o usuário digitou para o banco e exibe a resposta. Ela **não valida nada**.
 
-- **Sem Conflito de Horário**: Utilização de `EXCLUDE USING gist (sala_id WITH =, periodo WITH &&)` para evitar reservas sobrepostas via motor do banco.
+```mermaid
+flowchart LR
+    U["Usuário<br/>(menu no terminal)"] --> A["app/main.py<br/>(Python)"]
+    A -- "CALL pr_criar_reserva(...)<br/>CALL pr_cancelar_reserva(...)" --> P["Procedures"]
+    A -- "SELECT" --> V["Views<br/>v_agenda_dia<br/>mv_ocupacao_mensal"]
+    P --> T["Tabela reserva"]
+    T -- "triggers" --> R["Regras:<br/>limite de 3 reservas<br/>capacidade da sala<br/>auditoria em log_reserva"]
+    T -- "EXCLUDE USING gist" --> C["Bloqueia horário<br/>sobreposto"]
+    V --> T
+```
 
-- **Triggers**: auditoria automática (`log_reserva`), limite de 3 reservas ativas futuras por usuário e validação da capacidade da sala.
+**Exemplo: o que acontece ao criar uma reserva**
 
-- **Functions/Procedures**: `pr_criar_reserva`, `pr_cancelar_reserva`, `taxa_ocupacao(sala, mes)` e `pr_atualizar_ocupacao` (refresh da materialized view), com mensagens via `RAISE EXCEPTION`.
+1. O usuário escolhe a opção **2** no menu e digita sala, usuário, horário e participantes.
+2. O Python executa `CALL pr_criar_reserva(...)` conectado como `app_reservas`, um usuário do banco **sem acesso às tabelas**.
+3. A procedure valida os dados (fim depois do início, mínimo de 30 minutos, data futura, sala e usuário existentes) e faz o `INSERT`.
+4. Antes de gravar, os **triggers** conferem o limite de 3 reservas e a capacidade da sala. A constraint **`EXCLUDE`** confere se o horário está livre.
+5. Se tudo passar, o trigger de **auditoria** registra a operação em `log_reserva` e o Python dá `COMMIT`.
+6. Se qualquer regra falhar, o banco devolve uma mensagem (`RAISE EXCEPTION`), o Python dá `ROLLBACK` e **apenas mostra a mensagem** ao usuário.
 
-- **Segurança RBAC**: role `app_reservas` só tem `EXECUTE` nas procedures/functions e `SELECT` nas views, sem acesso direto às tabelas (procedures `SECURITY DEFINER`).
+##  Passo a passo para rodar (do zero)
 
-- **Evidências**: saídas reais de `EXPLAIN ANALYZE`, concorrência com duas sessões e consultas analíticas em [`docs/evidencias.md`](docs/evidencias.md).
+### 1. Instale os programas necessários (só na primeira vez)
 
-##  Estrutura
+| Programa | Para quê | Download |
+|---|---|---|
+| **Docker Desktop** | Roda o PostgreSQL sem precisar instalá-lo | https://www.docker.com/products/docker-desktop/ |
+| **Python 3.10+** | Roda a aplicação | https://www.python.org/downloads/ (no Windows, marque *"Add Python to PATH"*) |
+| **Git** | Baixa o projeto | https://git-scm.com/downloads |
 
-| Arquivo | Conteúdo |
+### 2. Baixe o projeto
+
+```bash
+git clone https://github.com/TulyoMartins/Reserva-Salas-Postgres.git
+cd Reserva-Salas-Postgres
+```
+
+Se já tiver baixado antes, só atualize: `git pull`.
+
+### 3. Abra o Docker Desktop
+
+Abra o programa **Docker Desktop** e espere aparecer *"Engine running"*. Ele precisa ficar aberto enquanto você usa o projeto.
+
+### 4. Crie e popule o banco de dados
+
+Dentro da pasta do projeto:
+
+```bash
+docker compose up -d
+```
+
+Na **primeira vez**, esse comando:
+- baixa o PostgreSQL 16;
+- cria o banco e executa automaticamente os scripts `database/01` a `07`: tabelas, triggers, views, carga de dados, consultas, permissões e índices.
+
+Leva cerca de **20 segundos**. Para acompanhar:
+
+```bash
+docker compose logs -f db
+```
+
+Quando aparecer `PostgreSQL init process complete; ready for start up.` e depois `database system is ready to accept connections`, o banco está pronto. Aperte `Ctrl+C` para sair dos logs; o banco continua rodando.
+
+### 5. Instale a dependência do Python (só na primeira vez)
+
+```bash
+pip install -r app/requirements.txt
+```
+
+### 6. Execute a aplicação
+
+```bash
+python app/main.py
+```
+
+> No Windows, se `python` não funcionar, use `py app/main.py`.
+
+Vai aparecer o menu:
+
+```
+==================================
+ SISTEMA DE RESERVA DE SALAS (BD2)
+==================================
+1. Listar agenda de uma sala no dia
+2. Criar reserva
+3. Cancelar reserva
+4. Relatorio de ocupacao mensal
+5. Sair
+Escolha uma opcao:
+```
+
+Veja abaixo, em **[Usando a aplicação](#usando-a-aplicação)** e no **[Roteiro sugerido para a demonstração](#roteiro-sugerido-para-a-demonstração)**, o que digitar em cada opção.
+
+### Comandos do dia a dia
+
+| Quero... | Comando |
 |---|---|
-| `database/01_schema.sql` | Tabelas, DOMAIN, ENUMs, constraints e `EXCLUDE USING gist` |
-| `database/02_functions_triggers.sql` | Triggers e functions/procedures |
-| `database/03_views.sql` | `v_agenda_dia`, `v_reservas_usuario` e `mv_ocupacao_mensal` |
-| `database/04_seed_data.sql` | Carga: 1.000 usuários, 50 salas, recursos e 12.000 reservas |
-| `database/05_analytics.sql` | 5 consultas analíticas (window function, CTE, HAVING, ROLLUP, subconsulta) |
-| `database/06_security.sql` | Role `app_reservas` e permissões |
-| `database/07_indexes_explain.sql` | 2 índices com `EXPLAIN ANALYZE` antes/depois |
-| `docs/modelagem.md` | DER conceitual e lógico, 3FN e justificativa dos `ON DELETE` |
-| `docs/roteiro_concorrencia.sql` | Roteiro da demonstração com duas sessões |
-| `docs/evidencias.md` | Resultados reais das execuções |
-| `app/main.py` | Aplicação CLI (só chama views e procedures) |
+| Ligar o banco (depois de reiniciar o PC) | `docker compose up -d` |
+| Desligar o banco (os dados ficam salvos) | `docker compose down` |
+| **Apagar tudo e recriar do zero** (volta aos dados originais) | `docker compose down -v` e depois `docker compose up -d` |
+| Abrir o terminal SQL como administrador | `docker compose exec db psql -U postgres` |
+| Abrir o terminal SQL como a aplicação | `docker compose exec db psql -U app_reservas -d postgres` |
 
-##  Como Executar
+> **Dica para a apresentação:** recrie o banco do zero antes de apresentar (`docker compose down -v` e `docker compose up -d`), para começar com os dados limpos.
 
-### Opção A: Docker (recomendado)
+### Problemas comuns
 
-```bash
-docker compose up -d          # cria o banco e roda os scripts 01 a 07 automaticamente
-docker compose logs -f db     # acompanhe até aparecer "ready to accept connections"
-```
+| Erro | Causa | Solução |
+|---|---|---|
+| `failed to connect to the docker API` / `cannot find the file specified` | Docker Desktop fechado | Abra o Docker Desktop e espere *"Engine running"* |
+| `Erro ao conectar ao Banco de Dados ... connection refused` | Banco ainda iniciando ou desligado | Espere alguns segundos ou rode `docker compose up -d` |
+| `port is already allocated` / porta 5432 em uso | Já existe outro PostgreSQL instalado no PC | Feche o outro PostgreSQL, ou troque `"5432:5432"` por `"5433:5432"` no `docker-compose.yml` e `localhost:5432` por `localhost:5433` no `DB_URI` de `app/main.py` |
+| `ModuleNotFoundError: No module named 'psycopg'` | Dependência não instalada | `pip install -r app/requirements.txt` |
+| `Não é permitido criar reservas no passado` | A data digitada já passou | Use uma data futura, por exemplo `2030-03-10 14:00:00` |
 
-Para recriar o banco do zero: `docker compose down -v` e depois `docker compose up -d`.
+### Alternativa: sem Docker (PostgreSQL instalado no PC)
 
-Para abrir um terminal SQL (ex.: roteiro de concorrência):
-
-```bash
-docker compose exec db psql -U postgres                 # como administrador
-docker compose exec db psql -U app_reservas -d postgres # como a aplicação
-```
-
-### Opção B: PostgreSQL instalado localmente
-
-Rode os scripts na ordem, com um banco **vazio**:
+Com um PostgreSQL 15+ instalado e o banco `postgres` **vazio**, rode os scripts na ordem:
 
 ```bash
 psql -U postgres -f database/01_schema.sql
@@ -72,14 +144,33 @@ psql -U postgres -f database/06_security.sql
 psql -U postgres -f database/07_indexes_explain.sql
 ```
 
-### Executar a aplicação
+Depois, siga os passos 5 e 6. Se a porta ou o banco forem diferentes, ajuste `DB_URI` em `app/main.py` ou defina a variável de ambiente `DB_URI`.
 
-```bash
-pip install -r app/requirements.txt
-python app/main.py
-```
+##  Destaques do Projeto
 
-> Se a porta ou o banco do seu PostgreSQL forem diferentes, ajuste `DB_URI` em `app/main.py` ou defina a variável de ambiente `DB_URI`.
+- **Normalização**: modelo na Terceira Forma Normal (3FN). DER conceitual, lógico e justificativa em [`docs/modelagem.md`](docs/modelagem.md).
+- **Sem conflito de horário**: `EXCLUDE USING gist (sala_id WITH =, periodo WITH &&)` impede reservas sobrepostas no próprio banco.
+- **Triggers**: auditoria automática (`log_reserva`), limite de 3 reservas ativas futuras por usuário e validação da capacidade da sala.
+- **Functions/Procedures**: `pr_criar_reserva`, `pr_cancelar_reserva`, `taxa_ocupacao(sala, mes)` e `pr_atualizar_ocupacao` (refresh da materialized view), com mensagens via `RAISE EXCEPTION`.
+- **Segurança (RBAC)**: a role `app_reservas` só tem `EXECUTE` nas procedures/functions e `SELECT` nas views, sem acesso direto às tabelas (procedures `SECURITY DEFINER`).
+- **Evidências**: saídas reais de `EXPLAIN ANALYZE`, concorrência com duas sessões e consultas analíticas em [`docs/evidencias.md`](docs/evidencias.md).
+
+##  Estrutura
+
+| Arquivo | Conteúdo |
+|---|---|
+| `docker-compose.yml` | Sobe o PostgreSQL 16 e executa os scripts automaticamente |
+| `database/01_schema.sql` | Tabelas, DOMAIN, ENUMs, constraints e `EXCLUDE USING gist` |
+| `database/02_functions_triggers.sql` | Triggers e functions/procedures |
+| `database/03_views.sql` | `v_agenda_dia`, `v_reservas_usuario` e `mv_ocupacao_mensal` |
+| `database/04_seed_data.sql` | Carga: 1.000 usuários, 50 salas, recursos e 12.000 reservas |
+| `database/05_analytics.sql` | 5 consultas analíticas (window function, CTE, HAVING, ROLLUP, subconsulta) |
+| `database/06_security.sql` | Role `app_reservas` e permissões |
+| `database/07_indexes_explain.sql` | 2 índices com `EXPLAIN ANALYZE` antes/depois |
+| `docs/modelagem.md` | DER conceitual e lógico, 3FN e justificativa dos `ON DELETE` |
+| `docs/roteiro_concorrencia.sql` | Roteiro da demonstração com duas sessões |
+| `docs/evidencias.md` | Resultados reais das execuções |
+| `app/main.py` | Aplicação CLI (só chama views e procedures) |
 
 ##  Usando a aplicação
 
