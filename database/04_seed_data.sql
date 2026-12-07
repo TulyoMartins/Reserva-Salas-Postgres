@@ -70,7 +70,8 @@ INSERT INTO sala_recurso (sala_id, recurso_id, quantidade)
 SELECT s.id, r.id,
        CASE WHEN r.nome = 'Computadores i7' THEN 20 ELSE 1 END
 FROM sala s
-JOIN recurso r ON r.nome = 'Ar Condicionado'
+-- sala + recursos que ela deve ter, conforme as regras acima
+INNER JOIN recurso r ON r.nome = 'Ar Condicionado'
               OR (r.nome = 'Projetor 4K'       AND s.id % 2 = 0)
               OR (r.nome = 'Computadores i7'   AND s.id % 5 = 0)
               OR (r.nome = 'Telão Rubro-Negro' AND s.id IN (1, 2, 3));
@@ -94,7 +95,7 @@ SELECT
     floor(random() * LEAST(10, s.capacidade) + 1)::int,  -- nunca passa da capacidade da sala
     'ATIVA'
 FROM generate_series(1, 12000) g(i)
-INNER JOIN sala s ON s.id = (g.i % 50) + 1;
+INNER JOIN sala s ON s.id = (g.i % 50) + 1;  -- numero gerado + sala (1 a 50), para usar a capacidade dela
 
 -- Algumas reservas canceladas, para o ROLLUP por status e a auditoria terem variedade
 UPDATE reserva SET status = 'CANCELADA' WHERE random() < 0.05;  -- ~5% canceladas

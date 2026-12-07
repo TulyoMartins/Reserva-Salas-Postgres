@@ -31,9 +31,9 @@ DECLARE
     v_nome VARCHAR(100);
 BEGIN
     IF NEW.status = 'ATIVA' THEN
-        -- LEFT JOIN: traz o nome do usuario e conta as reservas ativas futuras dele (0 se nao tiver)
         SELECT u.nome, COUNT(r.id) INTO v_nome, v_qtd
         FROM usuario u
+        -- LEFT JOIN usuario + reservas ativas futuras dele (o usuario aparece mesmo sem nenhuma: conta 0)
         LEFT JOIN reserva r ON r.usuario_id = u.id
                            AND r.status = 'ATIVA'
                            AND lower(r.periodo) > CURRENT_TIMESTAMP
@@ -134,7 +134,7 @@ BEGIN
                    to_char(upper(r.periodo), 'HH24:MI')
               INTO v_sala_nome, v_conflito_inicio, v_conflito_fim
               FROM reserva r
-              JOIN sala s ON s.id = r.sala_id
+              INNER JOIN sala s ON s.id = r.sala_id  -- junta a reserva conflitante com a sala, para pegar o nome
              WHERE r.sala_id = p_sala_id
                AND r.status = 'ATIVA'
                AND r.periodo && tstzrange(p_inicio, p_fim, '[)')
