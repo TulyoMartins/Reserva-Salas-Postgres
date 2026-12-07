@@ -28,6 +28,7 @@ CREATE OR REPLACE FUNCTION fn_trg_validar_limite_reservas()
 RETURNS TRIGGER AS $$
 DECLARE
     v_qtd INT;
+    v_nome VARCHAR(100);
 BEGIN
     IF NEW.status = 'ATIVA' THEN
         SELECT COUNT(*) INTO v_qtd
@@ -37,7 +38,8 @@ BEGIN
           AND lower(periodo) > CURRENT_TIMESTAMP;
 
         IF v_qtd >= 3 THEN
-            RAISE EXCEPTION 'Limite atingido: O usuário ID % já possui 3 ou mais reservas ativas futuras.', NEW.usuario_id;
+            SELECT nome INTO v_nome FROM usuario WHERE id = NEW.usuario_id;
+            RAISE EXCEPTION 'Limite atingido: o usuário "%" (ID %) já possui 3 reservas ativas futuras.', v_nome, NEW.usuario_id;
         END IF;
     END IF;
     RETURN NEW;
@@ -59,7 +61,7 @@ BEGIN
     FROM sala WHERE id = NEW.sala_id;
 
     IF NEW.qtd_participantes > v_capacidade THEN
-        RAISE EXCEPTION 'Capacidade excedida: a % comporta % pessoas e foram informados % participantes.',
+        RAISE EXCEPTION 'Capacidade excedida: a sala "%" comporta % pessoas e foram informados % participantes.',
             v_sala_nome, v_capacidade, NEW.qtd_participantes;
     END IF;
     RETURN NEW;
@@ -86,6 +88,10 @@ AS $$
 -- O controle de transacao (COMMIT/ROLLBACK) fica com a aplicacao: COMMIT nao e
 -- permitido em procedures SECURITY DEFINER, dentro de blocos EXCEPTION, nem quando
 -- o CALL roda dentro de uma transacao ja aberta (comportamento padrao do psycopg).
+DECLARE
+    v_sala_nome        VARCHAR(50);
+    v_conflito_inicio  TEXT;
+    v_conflito_fim     TEXT;
 BEGIN
     IF p_inicio >= p_fim THEN
         RAISE EXCEPTION 'A data/hora final deve ser maior que a data/hora inicial.';
@@ -111,9 +117,28 @@ BEGIN
         RAISE EXCEPTION 'A quantidade de participantes deve ser maior que zero.';
     END IF;
 
-    -- Capacidade da sala e limite de reservas sao validados pelos triggers
-    INSERT INTO reserva (sala_id, usuario_id, periodo, qtd_participantes, status)
-    VALUES (p_sala_id, p_usuario_id, tstzrange(p_inicio, p_fim, '[)'), p_qtd_participantes, 'ATIVA');
+    -- Capacidade da sala e limite de reservas sao validados pelos triggers.
+    -- O conflito de horario e garantido pela constraint EXCLUDE; aqui apenas
+    -- capturamos o erro dela para devolver uma mensagem clara ao usuario.
+    BEGIN
+        INSERT INTO reserva (sala_id, usuario_id, periodo, qtd_participantes, status)
+        VALUES (p_sala_id, p_usuario_id, tstzrange(p_inicio, p_fim, '[)'), p_qtd_participantes, 'ATIVA');
+    EXCEPTION
+        WHEN exclusion_violation THEN
+            SELECT s.nome,
+                   to_char(lower(r.periodo), 'DD/MM/YYYY HH24:MI'),
+                   to_char(upper(r.periodo), 'HH24:MI')
+              INTO v_sala_nome, v_conflito_inicio, v_conflito_fim
+              FROM reserva r
+              JOIN sala s ON s.id = r.sala_id
+             WHERE r.sala_id = p_sala_id
+               AND r.status = 'ATIVA'
+               AND r.periodo && tstzrange(p_inicio, p_fim, '[)')
+             LIMIT 1;
+
+            RAISE EXCEPTION 'Conflito de horário: a sala "%" já está reservada de % até % nesse período.',
+                v_sala_nome, v_conflito_inicio, v_conflito_fim;
+    END;
 END;
 $$;
 

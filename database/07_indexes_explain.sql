@@ -41,8 +41,8 @@ EXPLAIN ANALYZE
 SELECT * FROM reserva WHERE sala_id = 10;
 
 -- ANALISE (resultados obtidos com 12.000 reservas, PostgreSQL 16):
---   usuario_id = 450 : Seq Scan ~0,91 ms  ->  Bitmap Index Scan ~0,05 ms  (~18x mais rapido)
---   sala_id = 10     : Seq Scan ~0,60 ms  ->  Bitmap Index Scan ~0,19 ms  (~3x mais rapido)
+--   usuario_id = 450 : Seq Scan ~1,97 ms  ->  Bitmap Index Scan ~0,08 ms  (~23x mais rapido)
+--   sala_id = 10     : Seq Scan ~0,70 ms  ->  Bitmap Index Scan ~0,17 ms  (~4x mais rapido)
 --   (saida completa em docs/evidencias.md)
 --   (os tempos variam a cada execucao; use os do seu print)
 -- Sem indice o PostgreSQL percorre a tabela inteira e descarta quase todas as

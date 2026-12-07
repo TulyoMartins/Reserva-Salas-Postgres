@@ -96,7 +96,7 @@ Vai aparecer o menu:
 
 ```
 ==================================
- SISTEMA DE RESERVA DE SALAS (BD2)
+ SISTEMA DE RESERVA DE SALAS (BD1)
 ==================================
 1. Listar agenda de uma sala no dia
 2. Criar reserva
@@ -146,6 +146,29 @@ psql -U postgres -f database/07_indexes_explain.sql
 
 Depois, siga os passos 5 e 6. Se a porta ou o banco forem diferentes, ajuste `DB_URI` em `app/main.py` ou defina a variável de ambiente `DB_URI`.
 
+##  Referências no projeto
+
+Os dados de exemplo homenageiam **Flamengo**, **Naruto** e **Dragon Ball**:
+
+| ID | Usuário | Tipo | | ID | Sala | Capacidade |
+|---|---|---|---|---|---|---|
+| 1 | Naruto Uzumaki | ALUNO | | 1 | Sala Maracanã 🔴⚫ | 59 (a maior, como o estádio) |
+| 2 | Sasuke Uchiha | ALUNO | | 2 | Sala Gávea 🔴⚫ | 40 |
+| 3 | Sakura Haruno | ALUNO | | 3 | Sala Ninho do Urubu 🔴⚫ | 30 |
+| 4 | Kakashi Hatake | PROFESSOR (o sensei) | | 4 | Sala Konoha 🍥 | 35 |
+| 5 | Iruka Umino | PROFESSOR | | 5 | Laboratório Hokage 🍥 | 20 |
+| 6 | Tsunade Senju | ADMIN (a Hokage) | | 6 | Sala Akatsuki 🍥 | 10 (os 10 membros da Akatsuki) |
+| 7 | Son Goku | ALUNO | | 7 | Sala Kame House 🐉 | 15 |
+| 8 | Vegeta | ALUNO | | 8 | Sala Capsule Corp 🐉 | 45 |
+| 9 | Son Gohan | ALUNO | | 9 | Sala Namekusei 🐉 | 25 |
+| 10 | Mestre Kame | PROFESSOR | | 10 | Laboratório Câmara do Tempo 🐉 | **2** (na Sala do Espírito e do Tempo só entram 2) |
+| 11 | Piccolo | PROFESSOR | | | | |
+| 12 | Bulma | ADMIN (dona da Capsule Corp) | | | | |
+
+- O recurso **Telão Rubro-Negro** fica nas salas do Flamengo, "para apresentações e para os jogos do Mengão".
+- Os demais usuários (13 a 1000) e salas (11 a 50) são gerados com `generate_series` e `random()`.
+- A **Câmara do Tempo** com capacidade 2 é ótima para demonstrar o trigger de capacidade: Goku, Vegeta e Gohan não cabem juntos.
+
 ##  Destaques do Projeto
 
 - **Normalização**: modelo na Terceira Forma Normal (3FN). DER conceitual, lógico e justificativa em [`docs/modelagem.md`](docs/modelagem.md).
@@ -163,7 +186,7 @@ Depois, siga os passos 5 e 6. Se a porta ou o banco forem diferentes, ajuste `DB
 | `database/01_schema.sql` | Tabelas, DOMAIN, ENUMs, constraints e `EXCLUDE USING gist` |
 | `database/02_functions_triggers.sql` | Triggers e functions/procedures |
 | `database/03_views.sql` | `v_agenda_dia`, `v_reservas_usuario` e `mv_ocupacao_mensal` |
-| `database/04_seed_data.sql` | Carga: 1.000 usuários, 50 salas, recursos e 12.000 reservas |
+| `database/04_seed_data.sql` | Carga: 1.000 usuários (com personagens de Naruto e Dragon Ball), 50 salas (com salas temáticas do Flamengo, Naruto e Dragon Ball), recursos e 12.000 reservas |
 | `database/05_analytics.sql` | 5 consultas analíticas (window function, CTE, HAVING, ROLLUP, subconsulta) |
 | `database/06_security.sql` | Role `app_reservas` e permissões |
 | `database/07_indexes_explain.sql` | 2 índices com `EXPLAIN ANALYZE` antes/depois |
@@ -184,22 +207,24 @@ O menu tem as 4 funcionalidades pedidas no enunciado. A aplicação **não valid
 | **4. Relatório mensal** | nada | `CALL pr_atualizar_ocupacao()` + `SELECT` na `mv_ocupacao_mensal` com `taxa_ocupacao(sala, mes)` |
 
 > Os dados de carga vão de jan/2025 a mai/2026 (já no passado). Para **criar** reservas use uma data **futura**, por exemplo `2030-03-10 14:00:00`.
-> IDs válidos: salas de **1 a 50**, usuários de **1 a 1000**.
+> IDs válidos: salas de **1 a 50**, usuários de **1 a 1000**. Os personagens e as salas temáticas têm os primeiros IDs (veja [Referências no projeto](#referências-no-projeto)).
 
 ##  Roteiro sugerido para a demonstração
 
 | # | Ação no menu | Dados | Resultado esperado |
 |---|---|---|---|
-| 1 | 2 – Criar | sala 1, usuário 10, `2030-03-10 14:00:00` a `2030-03-10 15:00:00`, 5 pessoas | `Sucesso: Reserva criada com sucesso!` |
-| 2 | 1 – Agenda | `2030-03-10`, sala 1 | Mostra a reserva do passo 1 (anote o número da reserva) |
-| 3 | 2 – Criar | sala 1, usuário 20, `14:30:00` a `15:30:00`, 5 pessoas | **Conflito de horário** (constraint `EXCLUDE`) |
-| 4 | 2 – Criar | sala 1, usuário 20, `15:00:00` a `16:00:00`, 5 pessoas | Aceita: o intervalo é `[)`, então 15:00 não conflita |
-| 5 | 2 – Criar | sala 2, usuário 30, mesmo dia, **500 pessoas** | **Capacidade excedida** (trigger) |
-| 6 | 2 – Criar | sala 3, usuário 30, `14:00:00` a `14:10:00`, 2 pessoas | **Duração mínima de 30 minutos** (procedure) |
-| 7 | 2 – Criar | 4 reservas futuras para o **mesmo usuário** (dias diferentes) | A 4ª é bloqueada: **limite de 3 reservas** (trigger) |
-| 8 | 3 – Cancelar | reserva do passo 1, usuário **20** | **Usuário não tem permissão** (só o dono cancela) |
-| 9 | 3 – Cancelar | reserva do passo 1, usuário 10 | `Sucesso: Reserva cancelada!` |
+| 1 | 2 – Criar | sala **1** (Maracanã), usuário **1** (Naruto), `2030-03-10 14:00:00` a `2030-03-10 15:00:00`, 30 pessoas | `Sucesso: Reserva criada com sucesso!` |
+| 2 | 1 – Agenda | `2030-03-10`, sala 1 | Mostra a reserva do Naruto (**anote o número da reserva**, ex.: `#12001`) |
+| 3 | 2 – Criar | sala 1, usuário **2** (Sasuke), `2030-03-10 14:30:00` a `2030-03-10 15:30:00`, 20 pessoas | `Conflito de horário: a sala "Sala Maracanã" já está reservada de 10/03/2030 14:00 até 15:00 nesse período.` |
+| 4 | 2 – Criar | sala 1, usuário 2 (Sasuke), `2030-03-10 15:00:00` a `2030-03-10 16:00:00`, 20 pessoas | Aceita: o intervalo é `[)`, então 15:00 não conflita |
+| 5 | 2 – Criar | sala **10** (Câmara do Tempo), usuário **7** (Goku), `2030-03-10 14:00:00` a `15:00:00`, **3 pessoas** | `Capacidade excedida: a sala "Laboratório Câmara do Tempo" comporta 2 pessoas...` (só entram 2, como no anime) |
+| 6 | 2 – Criar | sala **7** (Kame House), usuário **10** (Mestre Kame), `14:00:00` a `14:10:00`, 2 pessoas | `A reserva deve ter duração mínima de 30 minutos.` |
+| 7 | 2 – Criar | 4 reservas futuras para o usuário **8** (Vegeta), em dias diferentes | A 4ª é bloqueada: `Limite atingido: o usuário "Vegeta" (ID 8) já possui 3 reservas ativas futuras.` |
+| 8 | 3 – Cancelar | reserva do passo 1, usuário **2** (Sasuke tentando cancelar a reserva do Naruto) | `Usuário não tem permissão para cancelar esta reserva.` |
+| 9 | 3 – Cancelar | reserva do passo 1, usuário 1 (Naruto) | `Sucesso: Reserva cancelada!` |
 | 10 | 4 – Relatório | — | Ocupação por sala/mês, incluindo as reservas novas |
+
+> Os números das reservas pulam às vezes (ex.: `#12001`, depois `#12003`): quando uma reserva é recusada, o valor da sequência (`SERIAL`) já foi consumido e não volta. Isso é normal no PostgreSQL.
 
 A demonstração de **concorrência** (duas sessões ao mesmo tempo) é feita no `psql`, seguindo [`docs/roteiro_concorrencia.sql`](docs/roteiro_concorrencia.sql).
 
@@ -241,6 +266,7 @@ CONSTRAINT sem_conflito_horario EXCLUDE USING gist (
 - `btree_gist` é a extensão que permite usar `=` em `INT` dentro de um índice GiST.
 - O intervalo é `[)` (fechado no início, aberto no fim): uma reserva até 15:00 não conflita com outra que começa às 15:00.
 - Em concorrência, a segunda transação **espera** a primeira terminar antes de decidir (ver [`docs/evidencias.md`](docs/evidencias.md)).
+- Quem **bloqueia** o conflito é a constraint. A procedure só **captura** o erro dela (`EXCEPTION WHEN exclusion_violation`) e devolve uma mensagem clara com `RAISE EXCEPTION`, informando a sala e o horário já ocupado. Assim a aplicação apenas repassa a mensagem, como o enunciado pede.
 
 ### 4. Os triggers
 
@@ -272,7 +298,7 @@ Todas as regras de negócio usam `RAISE EXCEPTION` com mensagens em português. 
 
 | Situação | Quem bloqueia | Mensagem |
 |---|---|---|
-| Horário ocupado | constraint `EXCLUDE` | Conflito de horário |
+| Horário ocupado | constraint `EXCLUDE` (a procedure captura o erro e gera a mensagem) | `Conflito de horário: a sala "..." já está reservada de ... até ...` |
 | Fim antes do início / menos de 30 min / data no passado | `pr_criar_reserva` | Mensagem específica para cada caso |
 | Sala ou usuário inexistente | `pr_criar_reserva` | `Sala ID X não encontrada.` |
 | Mais de 3 reservas futuras | trigger | `Limite atingido: ...` |

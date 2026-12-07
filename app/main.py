@@ -58,12 +58,10 @@ def criar_reserva():
                             (sala_id, usuario_id, inicio, fim, participantes))
                 conn.commit()
                 print("Sucesso: Reserva criada com sucesso!")
-            except errors.ExclusionViolation:
-                conn.rollback()
-                print("ERRO DO BANCO: Conflito de horario! A sala ja esta reservada nesse periodo.")
             except errors.RaiseException as e:
+                # Mensagem gerada pelo banco (RAISE EXCEPTION): a aplicacao apenas repassa
                 conn.rollback()
-                print(f"ERRO DE REGRA DE NEGOCIO (PostgreSQL): {mensagem_erro(e)}")
+                print(f"ERRO DO BANCO: {mensagem_erro(e)}")
             except Exception as e:
                 conn.rollback()
                 print(f"Erro inesperado: {mensagem_erro(e)}")
@@ -109,7 +107,7 @@ def relatorio_ocupacao():
 def menu():
     while True:
         print("\n==================================")
-        print(" SISTEMA DE RESERVA DE SALAS (BD2)")
+        print(" SISTEMA DE RESERVA DE SALAS (BD1)")
         print("==================================")
         print("1. Listar agenda de uma sala no dia")
         print("2. Criar reserva")
